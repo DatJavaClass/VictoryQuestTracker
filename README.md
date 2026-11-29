@@ -6,7 +6,7 @@ Your players have a quest log now. It lives in a button above the player list, i
 
 # What is Victory Quest Tracker?
 
-Victory Quest Tracker is a shared quest log for Foundry VTT. Every quest has a name, a type (Story, Interlude, or Objective), a note players see on hover, and one of five statuses: Aware, Rumors, Hearsay, Completed, and Failed. The first three get a tab each. Completed and Failed share one, because a failed quest is still a finished quest. It just finished badly.
+Victory Quest Tracker is a shared quest log for Foundry VTT. Every quest has a name, a type (Story, Interlude, or Objective), a note players see on hover, and one of five statuses: Aware, Rumors, Hearsay, Completed, and Failed. The first three get a tab each. Completed and Failed share one, because a failed quest is still a finished quest. It just finished badly. Players get a sixth, white one for quests they write themselves (see For players).
 
 <p align="center"><img alt="The Completed tab, a hover note showing" src="docs/completed-tab.png" width="420"></p>
 
@@ -32,6 +32,14 @@ The flag is the one place I slow you down. Completed and Failed share a tab, and
 
 Every save reaches every connected client the moment it lands. No refresh button, no polling.
 
+## For players
+
+Players can write their own quests now. They live on the Player tab, they are always white, and they show under All too. Add Quest opens the same card editor the GM uses. Name, note, type, save. Nobody can move a player quest to another status, not even the GM.
+
+How many? One for every three levels on your assigned character, so level 3 gets one and level 20 gets six. The tab shows your count, and at the limit the Add row steps aside. The author's name sits on the card. The author gets the pen and the trash can on their own quests, and the GM gets both on every player quest in edit mode. Delete asks first.
+
+Players cannot write world settings, so the request goes to the GM's client and the GM's client checks it again before saving. No GM online? Nothing is sent, and the player gets told why.
+
 ## Options
 
 | Setting | Scope | Default | What it does |
@@ -47,6 +55,6 @@ Kept quests in a journal the old way, one `Color/Type/Name/Note/` per line? `imp
 
 ## API
 
-`game.modules.get("victory-quest-tracker").api` exposes `open()`, `close()`, `toggle()`, `quests()`, `add(quest)`, `set(id, patch)`, `remove(id)`, and `importJournal(uuid, pageName)`. Quest data is one world setting, an array of `{ id, name, note, type, status, created }`.
+`game.modules.get("victory-quest-tracker").api` exposes `open()`, `close()`, `toggle()`, `quests()`, `add(quest)`, `set(id, patch)`, `remove(id)`, and `importJournal(uuid, pageName)`. Quest data is one world setting, an array of `{ id, name, note, type, status, created }`, plus `owner` (a user id) on player quests. `set` will not change a player quest's status.
 
 Built and Vibed with AI.

@@ -1,16 +1,20 @@
 /* Quest window, one view for everyone. */
-import { MODULE_ID, L, STATUS, LIVE, DONE, TABS, TYPES, quests, mutate, blank, clean, importJournal } from './store.js';
+import { MODULE_ID, L, STATUS, LIVE, DONE, TABS, TYPES, quests, mutate, blank, keep, cap, owned, request, importJournal } from './store.js';
 
 const { ApplicationV2, DialogV2 } = foundry.applications.api;
+const PLAYER = ['tab', 'add', 'pen', 'save', 'cancel', 'trash', 'remove']; /* acts players may use */
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const on = (root, evt, sel, fn) => root.addEventListener(evt, (ev) => { const t = ev.target.closest(sel); if (t && root.contains(t)) fn(t, ev); }); /* delegated listener */
 const btn = (act, inner, extra = '') => `<button type="button" data-act="${act}" ${extra}>${inner}</button>`;
 const dot = (k) => k === 'gold' ? `<span class="dot star" style="color:${STATUS.gold.color}">&#9733;</span>` : `<span class="dot" style="background:${STATUS[k].color}"></span>`;
 const label = (k) => L(`Status.${k}`);
 const help = () => [...TABS.map((t) => `${t === 'all' ? '' : dot(t === 'done' ? 'gold' : t)} <b>${L(`Tab.${t}`)}</b>: ${L(`Help.${t}`)}`), '', ...TYPES.map((t) => `<b>${L(`Type.${t}`)}</b>: ${L(`Help.${t}`)}`), '', L('Help.note')].join('<br>');
+const adder = () => btn('add', `<i class="fas fa-plus"></i> ${L('Add')}`, 'class="add"'); /* add quest row */
+const bin = (id) => btn('trash', '<i class="fas fa-trash"></i>', `class="ic" ${id} title="${L('Delete')}"`); /* trash, asks first */
+const sure = (id) => `<div class="ask">${L('DeleteAsk')} ${btn('remove', L('Delete'), `class="red" ${id}`)}${btn('cancel', L('Cancel'))}</div>`; /* delete ask row */
 
 export class QuestTrackerApp extends ApplicationV2 {
-  static DEFAULT_OPTIONS = { id: 'vqt-app', classes: ['vqt'], window: { title: 'VQT.Title', resizable: true, minimizable: true }, position: { width: 380, height: 460 } };
+  static DEFAULT_OPTIONS = { id: 'vqt-app', classes: ['vqt'], window: { title: 'VQT.Title', resizable: true, minimizable: true }, position: { width: 420, height: 460 } };
 
   constructor(...args) {
     super(...args);
@@ -27,7 +31,7 @@ export class QuestTrackerApp extends ApplicationV2 {
   _onFirstRender() { this.bind(this.element); } /* frame persists, content swaps */
 
   visible() {
-    const t = this.tab, want = (q) => t === 'done' ? DONE.includes(q.status) : t === 'all' ? LIVE.includes(q.status) : q.status === t; /* tab picks filter */
+    const t = this.tab, want = (q) => t === 'done' ? DONE.includes(q.status) : t === 'all' ? LIVE.includes(q.status) || q.status === 'white' : q.status === t; /* tab picks filter */
     return quests().filter((q) => want(q) && !(t !== 'done' && this.hide[q.type]));
   }
 
@@ -36,7 +40,7 @@ export class QuestTrackerApp extends ApplicationV2 {
     const tabs = TABS.map((t) => `<a class="qtab ${this.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}" style="${this.tab === t ? `color:${accent(t)};border-color:${accent(t)}` : ''}">${L(`Tab.${t}`)}</a>`).join(''); /* Foundry owns .tab, .active */
     const tools = gm ? btn('edit', '<i class="fas fa-feather-pointed"></i>', `class="ic ${this.edit ? 'on' : ''}" title="${L('Edit')}"`) : '';
     // const tools = gm ? btn('import', '<i class="fas fa-file-import"></i>', `class="ic" title="${L('Import')}"`) + btn('edit', '<i class="fas fa-feather-pointed"></i>', `class="ic ${this.edit ? 'on' : ''}" title="${L('Edit')}"`) : ''; /* legacy import, ran once 2026-09-11 */
-    const add = !this.edit ? '' : this.draft ? this.editor(this.draft, true) : btn('add', `<i class="fas fa-plus"></i> ${L('Add')}`, 'class="add"'); /* add row or editor */
+    const add = this.draft ? this.editor(this.draft, true) : gm ? (this.edit ? adder() : '') : this.tab === 'white' ? this.room() : ''; /* editor, add, or room */
     const rows = this.visible().map((q) => this.editing === q.id ? this.editor(q) : this.card(q)).join('');
     const filters = ['objective', 'interlude'].map((t) => `<label><input type="checkbox" data-act="hide" data-type="${t}" ${this.hide[t] ? 'checked' : ''}> ${L(`Hide.${t}`)}</label>`).join('');
     return `<div class="head">${filters}<span class="tools">${tools}</span><span class="qhelp" data-tooltip="${esc(help())}">?</span></div>
@@ -44,20 +48,31 @@ export class QuestTrackerApp extends ApplicationV2 {
       <div class="list" data-keep="list">${add}${rows || `<p class="empty">${L(`Empty.${this.tab}`)}</p>`}</div>`;
   }
 
-  /* View card; edit mode adds dots, flag, pen. */
+  /* Player add row against their cap. */
+  room() {
+    const n = owned(game.user), max = cap(game.user);
+
+    if (max < 1) return `<p class="cap">${L('NeedLevel')}</p>`; /* in: cap 0, out: level too low */
+    return `${n < max ? adder() : `<p class="cap">${L('AtCap')}</p>`}<p class="cap">${game.i18n.format('VQT.Count', { n, max })}</p>`; /* in: count, out: add row or limit */
+  }
+
+  /* View card; edit mode adds dots, flag, pen. White: pen, trash. */
   card(q) {
-    const s = STATUS[q.status], id = `data-id="${q.id}"`;
+    const s = STATUS[q.status], id = `data-id="${q.id}"`, own = q.status === 'white';
     const picks = LIVE.map((k) => btn('status', '', `class="pick ${q.status === k ? 'cur' : ''}" ${id} data-status="${k}" style="background:${STATUS[k].color}" title="${label(k)}"`)).join('');
-    const tools = this.edit ? `<span class="tools">${picks}${btn('finish', '<i class="fas fa-flag-checkered"></i>', `class="ic" ${id} title="${L('Finish')}"`)}${btn('pen', '<i class="fas fa-pen"></i>', `class="ic" ${id} title="${L('EditQuest')}"`)}</span>` : '';
-    const ask = this.ask?.id === q.id ? `<div class="ask">${L('FinishAsk')} ${btn('status', `&#9733; ${label('gold')}`, `class="gold" ${id} data-status="gold"`)}${btn('status', label('red'), `class="red" ${id} data-status="red"`)}${btn('cancel', L('Cancel'))}</div>` : '';
-    return `<div class="card ${q.note ? 'noted' : ''}" style="border-left-color:${s.color}" ${q.note ? `data-tooltip="${esc(q.note)}"` : ''}><div class="row">${dot(q.status)}<span class="type" style="color:${s.color}">${L(`Type.${q.type}`)}</span>${tools}</div><div class="name">${esc(q.name)}</div>${ask}</div>`;
+    const pen = btn('pen', '<i class="fas fa-pen"></i>', `class="ic" ${id} title="${L('EditQuest')}"`);
+    const bits = this.edit && !own ? `${picks}${btn('finish', '<i class="fas fa-flag-checkered"></i>', `class="ic" ${id} title="${L('Finish')}"`)}${pen}` : own && (this.edit || q.owner === game.user.id) ? `${pen}${bin(id)}` : ''; /* edit or owner tools */
+    const tools = bits ? `<span class="tools">${bits}</span>` : '';
+    const ask = this.ask?.id !== q.id ? '' : this.ask.kind === 'delete' ? sure(id) : `<div class="ask">${L('FinishAsk')} ${btn('status', `&#9733; ${label('gold')}`, `class="gold" ${id} data-status="gold"`)}${btn('status', label('red'), `class="red" ${id} data-status="red"`)}${btn('cancel', L('Cancel'))}</div>`; /* finish or delete ask */
+    const by = own ? `<span class="by">${esc(game.users.get(q.owner)?.name ?? '')}</span>` : ''; /* author name */
+    return `<div class="card ${q.note ? 'noted' : ''}" style="border-left-color:${s.color}" ${q.note ? `data-tooltip="${esc(q.note)}"` : ''}><div class="row">${dot(q.status)}<span class="type" style="color:${s.color}">${L(`Type.${q.type}`)}</span>${by}${tools}</div><div class="name">${esc(q.name)}</div>${ask}</div>`;
   }
 
   /* In place editor; delete asks first. */
   editor(q, isNew = false) {
     const id = `data-id="${q.id}"`, types = TYPES.map((t) => `<option value="${t}" ${q.type === t ? 'selected' : ''}>${L(`Type.${t}`)}</option>`).join('');
-    const foot = this.ask?.id === q.id ? `<div class="ask">${L('DeleteAsk')} ${btn('remove', L('Delete'), `class="red" ${id}`)}${btn('cancel', L('Cancel'))}</div>` /* in: ask, out: footer */
-      : `<div class="row">${btn('save', `<i class="fas fa-save"></i> ${L('Save')}`, `class="gold" ${id}`)}${btn('cancel', L('Cancel'))}${isNew ? '' : btn('trash', '<i class="fas fa-trash"></i>', `class="ic" ${id} title="${L('Delete')}"`)}</div>`;
+    const foot = this.ask?.id === q.id ? sure(id) /* in: ask, out: footer */
+      : `<div class="row">${btn('save', `<i class="fas fa-save"></i> ${L('Save')}`, `class="gold" ${id}`)}${btn('cancel', L('Cancel'))}${isNew ? '' : bin(id)}</div>`;
     return `<div class="card edit" data-edit="${q.id}" style="border-left-color:${STATUS[q.status].color}">
       <input type="text" name="name" maxlength="60" placeholder="${L('Name')}" value="${esc(q.name)}">
       <textarea name="note" maxlength="256" placeholder="${L('Note')}">${esc(q.note)}</textarea>
@@ -71,11 +86,11 @@ export class QuestTrackerApp extends ApplicationV2 {
   }
 
   async act(act, ds) {
-    if (!game.user.isGM && act !== 'tab') return; /* in: act, out: players tab only */
+    if (!game.user.isGM && (!PLAYER.includes(act) || (act === 'pen' && quests().find((q) => q.id === ds.id)?.owner !== game.user.id))) return; /* in: act, out: players tab, own quests only */
     const map = {
       tab: () => { this.tab = ds.tab; this.ask = null; this.draft = null; },
       edit: () => { this.edit = !this.edit; this.editing = this.draft = this.ask = null; },
-      add: () => { this.draft = blank(this.tab === 'done' ? 'gold' : this.tab === 'all' ? 'green' : this.tab); this.editing = this.ask = null; }, /* in: tab, out: draft status */
+      add: () => { this.draft = blank(!game.user.isGM ? 'white' : this.tab === 'done' ? 'gold' : this.tab === 'all' ? 'green' : this.tab, game.user.id); this.editing = this.ask = null; }, /* in: user, tab, out: draft status */
       pen: () => { this.editing = ds.id; this.draft = this.ask = null; },
       finish: () => { this.ask = { id: ds.id, kind: 'finish' }; },
       trash: () => { this.ask = { id: ds.id, kind: 'delete' }; },
@@ -86,19 +101,20 @@ export class QuestTrackerApp extends ApplicationV2 {
       // import: () => this.import(), /* legacy import, button parked above */
     };
     if (!map[act]) return; /* in: act, out: unknown exits */
-    await map[act]();
+    if (await map[act]() === false) return; /* in: unsent save, out: no redraw */
     this.render();
   }
 
-  async setStatus(id, status) { await mutate((l) => { const q = l.find((q) => q.id === id); if (q) q.status = status; }); this.ask = null; } /* in: quest found, out: status set */
-  async remove(id) { await mutate((l) => l.findSplice((q) => q.id === id)); this.editing = this.ask = null; }
+  async setStatus(id, status) { await mutate((l) => { const q = l.find((q) => q.id === id); if (q) q.status = keep(q, status); }); this.ask = null; } /* in: quest found, out: status set unless white */
+
+  async remove(id) { await request('remove', { id }); this.editing = this.ask = null; }
 
   /* Card fields in; new quests on top. */
   async save(id) {
     const el = this.element.querySelector(`[data-edit="${id}"]`), val = (n) => el?.querySelector(`[name="${n}"]`)?.value ?? '';
     const fields = { name: val('name'), note: val('note'), type: val('type') };
     if (!fields.name.trim()) return ui.notifications.warn(L('NeedName')); /* in: name, out: blank warns */
-    await mutate((l) => { const q = l.find((q) => q.id === id); if (q) Object.assign(q, clean({ ...q, ...fields })); else if (this.draft?.id === id) l.unshift(clean({ ...this.draft, ...fields })); }); /* in: quest or draft, out: merged or added */
+    if (await request(this.draft?.id === id ? 'add' : 'edit', { id, quest: { ...this.draft, ...fields } }) === false) return false; /* in: no GM, out: typing kept */
     this.editing = this.draft = this.ask = null;
   }
 

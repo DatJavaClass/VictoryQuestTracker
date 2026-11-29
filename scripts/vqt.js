@@ -1,8 +1,9 @@
 /* Settings, button, keybinding, refresh, module API. */
-import { MODULE_ID, L, STATUS, quests, mutate, blank, clean, gated, importJournal } from './store.js';
+import { MODULE_ID, SOCKET, L, STATUS, quests, mutate, blank, clean, keep, apply, gated, importJournal } from './store.js';
 import { QuestTrackerApp } from './app.js';
 
 let app = null;
+let line = Promise.resolve(); /* serial GM writes */
 const open = () => (app ??= new QuestTrackerApp()).render(true);
 const close = () => app?.rendered && app.close();
 const toggle = () => (app?.rendered ? close() : open());
@@ -34,12 +35,13 @@ Hooks.on('deleteItem', (i) => mine(i) && ui.players.render());
 /* Setting change reaches every client; skip mid edit. */
 Hooks.on('updateSetting', (s) => { if (s.key === `${MODULE_ID}.quests` && app?.rendered && !app.editing && !app.draft) app.render(); }); /* in: setting, out: render if idle */
 
-/* Module API. */
+/* Module API; active GM alone applies player requests. */
 Hooks.once('ready', () => {
   if (!game.user.isGM && game.settings.get(MODULE_ID, 'autoOpen') && gated()) open(); /* player, autoOpen, gated: window opens */
+  game.socket.on(SOCKET, (msg, sender) => { if (game.user === game.users.activeGM && msg?.user === sender) line = line.then(() => apply(msg, game.users.get(sender))).catch((e) => console.error('VQT |', e)); }); /* in: server sender id, out: queued write */
   game.modules.get(MODULE_ID).api = { open, close, toggle, quests, STATUS, importJournal,
     add: (q) => mutate((l) => l.unshift(clean({ ...blank(), ...q }))),
-    set: (id, patch) => mutate((l) => { const q = l.find((q) => q.id === id); if (q) Object.assign(q, clean({ ...q, ...patch })); }), /* in: found quest, out: patched */
+    set: (id, patch) => mutate((l) => { const q = l.find((q) => q.id === id); if (q) Object.assign(q, clean({ ...q, ...patch, status: keep(q, patch.status) })); }), /* in: found quest, out: patched, white locked */
     remove: (id) => mutate((l) => l.findSplice((q) => q.id === id)) };
   Hooks.callAll('vqt.ready', game.modules.get(MODULE_ID).api);
 });
