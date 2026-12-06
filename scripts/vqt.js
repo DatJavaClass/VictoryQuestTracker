@@ -13,6 +13,7 @@ Hooks.once('init', () => {
   game.settings.register(MODULE_ID, 'legacy', { scope: 'world', config: false, type: String, default: '' });
   game.settings.register(MODULE_ID, 'gate', { name: 'VQT.Settings.Gate.Name', hint: 'VQT.Settings.Gate.Hint', scope: 'world', config: true, type: Boolean, default: true, onChange: () => ui.players.render() });
   game.settings.register(MODULE_ID, 'gateItem', { name: 'VQT.Settings.GateItem.Name', hint: 'VQT.Settings.GateItem.Hint', scope: 'world', config: true, type: String, default: 'Pocket Guide to Threshold', onChange: () => ui.players.render() });
+  game.settings.register(MODULE_ID, 'playerQuests', { name: 'VQT.Settings.PlayerQuests.Name', hint: 'VQT.Settings.PlayerQuests.Hint', scope: 'world', config: true, type: Boolean, default: false, onChange: () => app?.rendered && app.render() }); /* off by default */
   game.settings.register(MODULE_ID, 'autoOpen', { name: 'VQT.Settings.AutoOpen.Name', hint: 'VQT.Settings.AutoOpen.Hint', scope: 'client', config: true, type: Boolean, default: true });
   game.keybindings.register(MODULE_ID, 'toggle', { name: 'VQT.Toggle', editable: [], onDown: () => { if (gated()) toggle(); return true; } }); /* in: key, out: toggle if gated */
 });

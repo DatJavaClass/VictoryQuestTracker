@@ -12,6 +12,7 @@ export const TYPES = ['story', 'interlude', 'objective']; /* quest types */
 export const quests = () => foundry.utils.deepClone(game.settings.get(MODULE_ID, 'quests'));
 export const save = (list) => game.settings.set(MODULE_ID, 'quests', list);
 export const gated = (user = game.user) => user.isGM || !game.settings.get(MODULE_ID, 'gate') || !!user.character?.items.some((i) => i.name === game.settings.get(MODULE_ID, 'gateItem'));
+export const playerSet = () => game.settings.get(MODULE_ID, 'playerQuests'); /* players may write quests */
 export const blank = (status = 'green', owner) => ({ id: foundry.utils.randomID(8), name: '', note: '', type: 'story', status, owner, created: Date.now() });
 export const clean = (q) => ({ ...q, name: String(q.name ?? '').trim().slice(0, 60), note: String(q.note ?? '').trim().slice(0, 256), type: TYPES.includes(q.type) ? q.type : 'story', status: STATUS[q.status] ? q.status : 'green', owner: q.status === 'white' ? q.owner : undefined }); /* owner rides white only */
 
@@ -33,7 +34,7 @@ export function request(op, data) {
 
 /* GM side write; players rebuilt here, never trusted. */
 export async function apply({ op, id, quest } = {}, user) {
-  if (!user) return; /* in: sender, out: unknown exits */
+  if (!user || !(user.isGM || playerSet())) return; /* in: sender, out: unknown or barred exits */
 
   const gm = user.isGM, mine = (q) => gm || (q.status === 'white' && q.owner === user.id); /* who may change */
   const fields = { name: quest?.name, note: quest?.note, type: quest?.type }; /* client fields only */

@@ -46,6 +46,7 @@ Players cannot write world settings, so the request goes to the GM's client and 
 | --- | --- | --- | --- |
 | Require an item to view | World | On | Players only get the button when their character carries the named item |
 | Required item name | World | Pocket Guide to Threshold | Exact item name checked on the assigned character |
+| Player Set Quests? | World | Off | Allows players to set their own quests, not edit GM set quests |
 | Open on login | Client | On | Opens the log when a player joins, never for GMs |
 | Show or hide the Quest Log | Keybinding | Unbound | Set it under Configure Controls |
 

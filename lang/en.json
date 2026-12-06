@@ -17,6 +17,7 @@
   "VQT.Edit": "Edit quests",
   "VQT.EditQuest": "Edit name, note, type",
   "VQT.Add": "Add Quest",
+  "VQT.AddOwn": "Add your own quest",
   "VQT.Finish": "Finish this quest",
   "VQT.FinishAsk": "Finish it as",
   "VQT.DeleteAsk": "Delete this quest?",
@@ -59,6 +60,8 @@
   "VQT.Settings.Gate.Hint": "Players only get the Quest Log button when their character carries the item named below. GMs always see it.",
   "VQT.Settings.GateItem.Name": "Required item name",
   "VQT.Settings.GateItem.Hint": "Exact item name checked on the player's assigned character.",
+  "VQT.Settings.PlayerQuests.Name": "Player Set Quests?",
+  "VQT.Settings.PlayerQuests.Hint": "Allows players to set their own quests, not edit GM set quests.",
   "VQT.Settings.AutoOpen.Name": "Open on login",
   "VQT.Settings.AutoOpen.Hint": "Open the Quest Log automatically when you join. Per user, never for GMs."
 }
