@@ -58,4 +58,4 @@ Kept quests in a journal the old way, one `Color/Type/Name/Note/` per line? `imp
 
 `game.modules.get("victory-quest-tracker").api` exposes `open()`, `close()`, `toggle()`, `quests()`, `add(quest)`, `set(id, patch)`, `remove(id)`, and `importJournal(uuid, pageName)`. Quest data is one world setting, an array of `{ id, name, note, type, status, created }`, plus `owner` (a user id) on player quests. `set` will not change a player quest's status.
 
-Built and Vibed with AI.
+Built and Vibed with AI. Well, attempted to vibe, the vibe was very much anger. Lots of anger, and some hate, then some crying...don't listen to the billionaire's Vibe-coding is a lie just like cake. 
