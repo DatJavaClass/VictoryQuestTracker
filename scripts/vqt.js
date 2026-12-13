@@ -4,8 +4,11 @@ import { QuestTrackerApp } from './app.js';
 
 let app = null;
 let line = Promise.resolve(); /* serial GM writes */
+
 const open = () => (app ??= new QuestTrackerApp()).render(true);
+
 const close = () => app?.rendered && app.close();
+
 const toggle = () => (app?.rendered ? close() : open());
 
 Hooks.once('init', () => {
@@ -20,8 +23,10 @@ Hooks.once('init', () => {
 
 /* Quest Log button atop the player list. */
 Hooks.on('renderPlayerList', (list, html) => {
-  const el = html instanceof HTMLElement ? html : html[0]; /* v12 jQuery, v13 element */
-  if (el.querySelector('.vqt-open') || !gated()) return; /* skips if present or ungated */
+  const el = html instanceof HTMLElement ? html : html[0]; /* in: v12/v13, out: element */
+
+  if (el.querySelector('.vqt-open') || !gated()) return; /* in: button present or ungated, out: skips */
+
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'vqt-open'; b.innerHTML = `<i class="fas fa-scroll"></i> ${L('Open')}`;
   b.addEventListener('click', toggle);
@@ -30,16 +35,19 @@ Hooks.on('renderPlayerList', (list, html) => {
 
 /* Gate follows the item changing hands. */
 const mine = (item) => !!item.parent && item.parent === game.user.character;
+
 Hooks.on('createItem', (i) => mine(i) && ui.players.render());
 Hooks.on('deleteItem', (i) => mine(i) && ui.players.render());
 
-/* Setting change reaches every client; skip mid edit. */
+/* Setting change reaches every client, skip mid edit. */
 Hooks.on('updateSetting', (s) => { if (s.key === `${MODULE_ID}.quests` && app?.rendered && !app.editing && !app.draft) app.render(); }); /* in: setting, out: render if idle */
 
-/* Module API; active GM alone applies player requests. */
+/* Module API, active GM alone applies player requests. */
 Hooks.once('ready', () => {
-  if (!game.user.isGM && game.settings.get(MODULE_ID, 'autoOpen') && gated()) open(); /* player, autoOpen, gated: window opens */
+  if (!game.user.isGM && game.settings.get(MODULE_ID, 'autoOpen') && gated()) open(); /* in: player, autoOpen, gated, out: window opens */
+
   game.socket.on(SOCKET, (msg, sender) => { if (game.user === game.users.activeGM && msg?.user === sender) line = line.then(() => apply(msg, game.users.get(sender))).catch((e) => console.error('VQT |', e)); }); /* in: server sender id, out: queued write */
+
   game.modules.get(MODULE_ID).api = { open, close, toggle, quests, STATUS, importJournal,
     add: (q) => mutate((l) => l.unshift(clean({ ...blank(), ...q }))),
     set: (id, patch) => mutate((l) => { const q = l.find((q) => q.id === id); if (q) Object.assign(q, clean({ ...q, ...patch, status: keep(q, patch.status) })); }), /* in: found quest, out: patched, white locked */
